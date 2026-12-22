@@ -52,53 +52,56 @@
       background: rgba(100, 116, 139, 0.6);
     }
 
-    /* Softer, calmer dark & light palettes */
+    /* Burgundy / maroon dark palette */
     .bg-slate-950 {
-      background-color: #12151f !important;
+      background-color: #160a0e !important;
     }
     .bg-slate-950\/85 {
-      background-color: rgba(18, 21, 31, 0.88) !important;
+      background-color: rgba(22, 10, 14, 0.90) !important;
     }
     .bg-slate-950\/90 {
-      background-color: rgba(18, 21, 31, 0.92) !important;
+      background-color: rgba(22, 10, 14, 0.94) !important;
     }
     .bg-slate-950\/60 {
-      background-color: rgba(18, 21, 31, 0.65) !important;
+      background-color: rgba(22, 10, 14, 0.70) !important;
     }
     .bg-slate-900\/70,
     .bg-slate-900\/85,
     .bg-slate-900 {
-      background-color: #1a1e2c !important;
+      background-color: #241118 !important;
+    }
+    .bg-slate-800 {
+      background-color: #331822 !important;
     }
     .text-slate-100,
     .text-slate-200 {
-      color: #e2e8f0 !important;
+      color: #f3e8ec !important;
     }
     .border-slate-800,
     .border-slate-800\/80,
     .border-slate-800\/90,
     .border-slate-700,
     .border-slate-700\/80 {
-      border-color: rgba(255, 255, 255, 0.08) !important;
+      border-color: rgba(225, 165, 180, 0.14) !important;
     }
 
-    /* Warm off-white light mode */
+    /* Darker, easier-on-the-eye warm off-white light mode */
     .bg-slate-50 {
-      background-color: #eceae4 !important;
+      background-color: #dedad2 !important;
     }
     .bg-white,
     .bg-white\/85,
     .bg-white\/90 {
-      background-color: #f4f3ef !important;
+      background-color: #eae6de !important;
     }
     .text-slate-900,
     .text-slate-800,
     .text-slate-700 {
-      color: #2d3142 !important;
+      color: #242736 !important;
     }
     .border-slate-200,
     .border-slate-200\/80 {
-      border-color: rgba(0, 0, 0, 0.08) !important;
+      border-color: rgba(0, 0, 0, 0.10) !important;
     }
 
     /* Calm, less neon saturation on token badges and buttons */
@@ -1317,15 +1320,15 @@
                 : 'bg-white/85 border-slate-200'
             }`}
           >
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-              <div className="flex items-start sm:items-center gap-3.5">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
+              <div className="flex items-start gap-3.5">
                 <a
                   href="#"
                   onClick={(e) => {
                     e.preventDefault();
                     window.scrollTo({ top: 0, behavior: 'smooth' });
                   }}
-                  className="shrink-0 transition-transform duration-200 hover:scale-105 hover:opacity-90 focus:outline-none"
+                  className="shrink-0 mt-1 transition-transform duration-200 hover:scale-105 hover:opacity-90 focus:outline-none"
                   aria-label="Scroll to top"
                 >
                   <img
@@ -1335,23 +1338,18 @@
                   />
                 </a>
                 <div>
-                  <div className="flex items-center gap-2.5 flex-wrap">
-                    <h1 className="text-xl sm:text-2xl font-bold tracking-tight">
-                      NLP Tokenizer & Embedding Visualizer
-                    </h1>
-                    <span
-                      className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${
-                        darkMode
-                          ? 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30'
-                          : 'bg-indigo-50 text-indigo-700 border-indigo-200'
-                      }`}
-                    >
-                      Interactive AI Lab
-                    </span>
-                  </div>
+                  <h1
+                    className={`inline-block px-4 py-2 text-lg sm:text-2xl font-bold tracking-tight border ${
+                      darkMode
+                        ? 'bg-[#3b1521] text-[#f8eef1] border-[#5a2233]'
+                        : 'bg-[#d2cdc3] text-[#1f2330] border-[#bfb9ad]'
+                    }`}
+                  >
+                    NLP Tokenizer &amp; Embedding Visualizer
+                  </h1>
                   <p
-                    className={`text-xs sm:text-sm mt-0.5 ${
-                      darkMode ? 'text-slate-400' : 'text-slate-600'
+                    className={`text-xs mt-2 max-w-2xl ${
+                      darkMode ? 'text-rose-200/60' : 'text-slate-600'
                     }`}
                   >
                     Explore how Large Language Models split text into subword tokens and map vocabulary into spelling-based versus meaning-based vector spaces.
@@ -1359,15 +1357,21 @@
                 </div>
               </div>
 
-              {/* Preset Buttons + Dark/Light Mode Switch */}
-              <div className="flex flex-wrap items-center gap-2">
-                <span
-                  className={`text-xs font-medium mr-1 hidden xl:inline ${
-                    darkMode ? 'text-slate-400' : 'text-slate-500'
+              {/* Dark/Light Mode Switch at top, Preset Buttons stacked below on the right */}
+              <div className="flex flex-col items-end gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setDarkMode(!darkMode)}
+                  aria-label="Toggle theme"
+                  className={`p-2 rounded-lg border transition ${
+                    darkMode
+                      ? 'bg-[#2a131b] hover:bg-[#3b1521] border-[#5a2233] text-amber-300'
+                      : 'bg-[#e2ded5] hover:bg-[#d5d0c5] border-[#bfb9ad] text-slate-700'
                   }`}
                 >
-                  Load Sample:
-                </span>
+                  {darkMode ? <Icons.Sun className="w-4 h-4" /> : <Icons.Moon className="w-4 h-4" />}
+                </button>
+
                 {PRESETS.map((preset) => {
                   const isActive = activePresetId === preset.id && inputText === preset.text;
                   return (
@@ -1379,12 +1383,14 @@
                         setActivePresetId(preset.id);
                         setSearchQuery('');
                       }}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition flex items-center gap-1.5 ${
+                      className={`px-3 py-1 rounded-lg text-xs font-medium border transition flex items-center gap-1.5 ${
                         isActive
-                          ? 'bg-indigo-600 text-white border-indigo-500 shadow-sm shadow-indigo-500/25'
+                          ? darkMode
+                            ? 'bg-[#6b1d33] text-[#fdf2f5] border-[#8c2844] shadow-sm'
+                            : 'bg-indigo-600 text-white border-indigo-500 shadow-sm'
                           : darkMode
-                          ? 'bg-slate-900 hover:bg-slate-800 text-slate-300 border-slate-700'
-                          : 'bg-white hover:bg-slate-100 text-slate-700 border-slate-200'
+                          ? 'bg-[#241118] hover:bg-[#331822] text-rose-100/85 border-[#4a1c2a]'
+                          : 'bg-[#eae6de] hover:bg-[#dedad2] text-slate-700 border-[#c9c4b8]'
                       }`}
                     >
                       <Icons.Sparkles className="w-3.5 h-3.5 opacity-80" />
@@ -1392,25 +1398,6 @@
                     </button>
                   );
                 })}
-
-                <div
-                  className={`h-5 w-px mx-1 hidden sm:block ${
-                    darkMode ? 'bg-slate-800' : 'bg-slate-200'
-                  }`}
-                />
-
-                <button
-                  type="button"
-                  onClick={() => setDarkMode(!darkMode)}
-                  aria-label="Toggle theme"
-                  className={`p-2 rounded-lg border transition ${
-                    darkMode
-                      ? 'bg-slate-900 hover:bg-slate-800 border-slate-700 text-amber-400'
-                      : 'bg-white hover:bg-slate-100 border-slate-200 text-slate-700'
-                  }`}
-                >
-                  {darkMode ? <Icons.Sun className="w-4 h-4" /> : <Icons.Moon className="w-4 h-4" />}
-                </button>
               </div>
             </div>
           </header>
