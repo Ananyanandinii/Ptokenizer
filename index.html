@@ -33,8 +33,10 @@
   </script>
 
   <style>
-    body {
+    html, body {
       font-family: 'Inter', system-ui, sans-serif;
+      background-color: #160a0e;
+      overscroll-behavior-y: none;
     }
     /* Custom sleek scrollbars */
     ::-webkit-scrollbar {
@@ -45,11 +47,11 @@
       background: transparent;
     }
     ::-webkit-scrollbar-thumb {
-      background: rgba(100, 116, 139, 0.35);
+      background: rgba(140, 40, 68, 0.7);
       border-radius: 9999px;
     }
     ::-webkit-scrollbar-thumb:hover {
-      background: rgba(100, 116, 139, 0.6);
+      background: rgba(175, 52, 86, 0.9);
     }
 
     /* Burgundy / maroon dark palette */
@@ -1074,6 +1076,12 @@
     // ============================================================================
     function App() {
       const [darkMode, setDarkMode] = useState(true);
+
+      useEffect(() => {
+        const bg = darkMode ? '#160a0e' : '#dedad2';
+        document.documentElement.style.backgroundColor = bg;
+        document.body.style.backgroundColor = bg;
+      }, [darkMode]);
       const [inputText, setInputText] = useState(PRESETS[0].text);
       const [activePresetId, setActivePresetId] = useState(PRESETS[0].id);
       const [searchQuery, setSearchQuery] = useState('');
