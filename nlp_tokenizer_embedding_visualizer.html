@@ -1,0 +1,2090 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NLP Tokenizer & Embedding Visualizer</title>
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Font: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <!-- React & ReactDOM via CDN -->
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <!-- Babel Standalone for in-browser JSX compilation -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+    }
+    /* Custom sleek scrollbars */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(100, 116, 139, 0.35);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(100, 116, 139, 0.6);
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-indigo-500 selection:text-white">
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useMemo, useRef, useEffect, useCallback } = React;
+
+    // ============================================================================
+    // 1. INLINE SVG ICON COMPONENTS (Zero external icon library dependency)
+    // ============================================================================
+    const Icon = ({ children, className = "w-4 h-4" }) => (
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        className={className}
+      >
+        {children}
+      </svg>
+    );
+
+    const Icons = {
+      Cpu: (props) => (
+        <Icon {...props}>
+          <rect x="4" y="4" width="16" height="16" rx="2" />
+          <rect x="9" y="9" width="6" height="6" />
+          <path d="M15 2v2M15 20v2M2 15h2M2 9h2M20 15h2M20 9h2M9 2v2M9 20v2" />
+        </Icon>
+      ),
+      Sparkles: (props) => (
+        <Icon {...props}>
+          <path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z" />
+        </Icon>
+      ),
+      Sun: (props) => (
+        <Icon {...props}>
+          <circle cx="12" cy="12" r="4" />
+          <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+        </Icon>
+      ),
+      Moon: (props) => (
+        <Icon {...props}>
+          <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+        </Icon>
+      ),
+      BookOpen: (props) => (
+        <Icon {...props}>
+          <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
+          <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
+        </Icon>
+      ),
+      Info: (props) => (
+        <Icon {...props}>
+          <circle cx="12" cy="12" r="10" />
+          <path d="M12 16v-4M12 8h.01" />
+        </Icon>
+      ),
+      Trash2: (props) => (
+        <Icon {...props}>
+          <path d="M3 6h18M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2M10 11v6M14 11v6" />
+        </Icon>
+      ),
+      Split: (props) => (
+        <Icon {...props}>
+          <path d="M16 3h5v5M8 3H3v5M12 22v-8.3a4 4 0 0 0-1.172-2.872L3 3M15 9l6-6" />
+        </Icon>
+      ),
+      Hash: (props) => (
+        <Icon {...props}>
+          <line x1="4" y1="9" x2="20" y2="9" />
+          <line x1="4" y1="15" x2="20" y2="15" />
+          <line x1="10" y1="3" x2="8" y2="21" />
+          <line x1="16" y1="3" x2="14" y2="21" />
+        </Icon>
+      ),
+      Search: (props) => (
+        <Icon {...props}>
+          <circle cx="11" cy="11" r="8" />
+          <path d="m21 21-4.3-4.3" />
+        </Icon>
+      ),
+      AlertTriangle: (props) => (
+        <Icon {...props}>
+          <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" />
+          <path d="M12 9v4M12 17h.01" />
+        </Icon>
+      ),
+      Compass: (props) => (
+        <Icon {...props}>
+          <circle cx="12" cy="12" r="10" />
+          <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76" />
+        </Icon>
+      ),
+      Columns: (props) => (
+        <Icon {...props}>
+          <rect width="18" height="18" x="3" y="3" rx="2" />
+          <path d="M12 3v18" />
+        </Icon>
+      ),
+      Layers: (props) => (
+        <Icon {...props}>
+          <polygon points="12 2 2 7 12 12 22 7 12 2" />
+          <polyline points="2 17 12 22 22 17" />
+          <polyline points="2 12 12 17 22 12" />
+        </Icon>
+      ),
+      ZoomIn: (props) => (
+        <Icon {...props}>
+          <circle cx="11" cy="11" r="8" />
+          <line x1="21" y1="21" x2="16.65" y2="16.65" />
+          <line x1="11" y1="8" x2="11" y2="14" />
+          <line x1="8" y1="11" x2="14" y2="11" />
+        </Icon>
+      ),
+      ZoomOut: (props) => (
+        <Icon {...props}>
+          <circle cx="11" cy="11" r="8" />
+          <line x1="21" y1="21" x2="16.65" y2="16.65" />
+          <line x1="8" y1="11" x2="14" y2="11" />
+        </Icon>
+      ),
+      RotateCcw: (props) => (
+        <Icon {...props}>
+          <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+          <path d="M3 3v5h5" />
+        </Icon>
+      ),
+      ArrowRight: (props) => (
+        <Icon {...props}>
+          <line x1="5" y1="12" x2="19" y2="12" />
+          <polyline points="12 5 19 12 12 19" />
+        </Icon>
+      ),
+    };
+
+    // ============================================================================
+    // 2. PRESET EDUCATIONAL DATASETS
+    // ============================================================================
+    const PRESETS = [
+      {
+        id: 'animals',
+        label: 'Animals & Nature',
+        description:
+          'Compare how "cat", "car", and "caterpillar" cluster by spelling ("ca-"), while "cat", "puppy", "dog", and "eagle" cluster by meaning.',
+        text: 'The playful puppy and the curious cat chased a caterpillar through the sunlit forest while a majestic eagle soared above a parked car near the royal palace.',
+      },
+      {
+        id: 'apple',
+        label: 'Tech vs. Fruit ("Apple")',
+        description:
+          'Observe how "apple" sits between Food & Fruit ("banana", "sweet") and Technology ("MacBook", "iPhone", "processor") via contextual polysemy.',
+        text: 'I ate a crisp red apple while coding on my Apple MacBook, comparing how a sweet banana and an iPhone processor belong to completely different worlds.',
+      },
+      {
+        id: 'affixes',
+        label: 'Prefixes & Suffixes',
+        description:
+          'Watch Byte-Pair Encoding (BPE) split complex words like "unbelievable", "reusable", and "extraordinary" into reusable affixes, and flag emojis as [UNK].',
+        text: 'It is unbelievable how quickly an unhappy developer can transform unorganized, reusable code into an extraordinary, nonfunctional masterpiece 🚀✨!',
+      },
+    ];
+
+    // ============================================================================
+    // 3. SIMULATED BPE / WORDPIECE TOKENIZER ENGINE
+    // ============================================================================
+    const COMMON_BASE_WORDS = new Set([
+      'the', 'a', 'an', 'and', 'or', 'but', 'if', 'then', 'else', 'when', 'while',
+      'in', 'on', 'at', 'to', 'for', 'with', 'by', 'of', 'from', 'as', 'is', 'are',
+      'was', 'were', 'be', 'been', 'being', 'have', 'has', 'had', 'do', 'does', 'did',
+      'i', 'you', 'he', 'she', 'it', 'we', 'they', 'my', 'your', 'his', 'her', 'its',
+      'our', 'their', 'this', 'that', 'these', 'those', 'near', 'past', 'beside',
+      'through', 'while', 'above', 'how', 'into', 'can',
+      'cat', 'car', 'dog', 'puppy', 'kitten', 'bird', 'fish', 'lion', 'tiger', 'bear', 'eagle',
+      'tree', 'river', 'forest', 'garden', 'flower', 'leaf', 'green', 'blue', 'red', 'crisp',
+      'king', 'queen', 'prince', 'royal', 'crown', 'palace', 'wise', 'loyal',
+      'apple', 'banana', 'orange', 'fruit', 'sweet', 'ripe', 'fresh', 'food', 'eat', 'ate',
+      'laptop', 'phone', 'iphone', 'macbook', 'screen', 'code', 'data', 'model', 'token', 'vector', 'ai',
+      'sleek', 'fast', 'smart', 'modern', 'new', 'old', 'big', 'small', 'good', 'bad',
+      'happy', 'sad', 'joy', 'love', 'like', 'make', 'made', 'sleep', 'run', 'walk', 'worlds'
+    ]);
+
+    const PREFIXES = [
+      'extra', 'trans', 'inter', 'under', 'over', 'anti', 'auto', 'non', 'dis', 'mis', 'pre', 'sub', 'un', 're', 'de'
+    ];
+
+    const SUFFIXES = [
+      'ingly', 'edly', 'ation', 'ition', 'ments', 'ness', 'able', 'ible', 'less', 'ment',
+      'tion', 'sion', 'ing', 'ed', 'ly', 'er', 'est', 'ous', 'ive', 'al', 'ity', 'ful', 's', 'es'
+    ];
+
+    function hashString(str) {
+      let hash = 2166136261;
+      for (let i = 0; i < str.length; i++) {
+        hash ^= str.charCodeAt(i);
+        hash = Math.imul(hash, 16777619);
+      }
+      return Math.abs(hash);
+    }
+
+    function getTokenId(tokenText, type) {
+      if (tokenText === '[PAD]') return 0;
+      if (tokenText === '[UNK]') return 100;
+      if (tokenText === '[CLS]') return 101;
+      if (tokenText === '[SEP]') return 102;
+      const h = hashString(tokenText.toLowerCase());
+      if (type === 'punct') return 200 + (h % 799);
+      if (type === 'word') return 1000 + (h % 8999);
+      if (type === 'prefix') return 10000 + (h % 4999);
+      if (type === 'root') return 15000 + (h % 9999);
+      if (type === 'suffix') return 25000 + (h % 5521);
+      return 30000 + (h % 2000);
+    }
+
+    function tokenizeWord(rawWord) {
+      // Punctuation check
+      if (/^[.,!?;:'"()\-—]+$/.test(rawWord)) {
+        return [
+          {
+            text: rawWord,
+            display: rawWord,
+            type: 'punct',
+            id: getTokenId(rawWord, 'punct'),
+            sourceWord: rawWord,
+          },
+        ];
+      }
+
+      // Non-ASCII / Emoji check -> [UNK]
+      if (!/^[\x20-\x7E]+$/.test(rawWord)) {
+        return [
+          {
+            text: '[UNK]',
+            display: '[UNK]',
+            type: 'unk',
+            id: 100,
+            sourceWord: rawWord,
+          },
+        ];
+      }
+
+      const lower = rawWord.toLowerCase();
+
+      // Keep short or known base vocabulary words intact
+      if (lower.length <= 4 || COMMON_BASE_WORDS.has(lower)) {
+        return [
+          {
+            text: rawWord,
+            display: rawWord,
+            type: 'word',
+            id: getTokenId(lower, 'word'),
+            sourceWord: rawWord,
+          },
+        ];
+      }
+
+      let remaining = rawWord;
+      let remainingLower = lower;
+      let foundPrefix = null;
+      let foundSuffix = null;
+
+      // 1. Match longest prefix leaving at least 4 root chars
+      for (const pref of PREFIXES) {
+        if (remainingLower.startsWith(pref) && remainingLower.length - pref.length >= 4) {
+          foundPrefix = remaining.slice(0, pref.length);
+          remaining = remaining.slice(pref.length);
+          remainingLower = remainingLower.slice(pref.length);
+          break;
+        }
+      }
+
+      // 2. Match longest suffix leaving at least 3 root chars
+      for (const suff of SUFFIXES) {
+        if (remainingLower.endsWith(suff) && remainingLower.length - suff.length >= 3) {
+          foundSuffix = remaining.slice(remaining.length - suff.length);
+          remaining = remaining.slice(0, remaining.length - suff.length);
+          remainingLower = remainingLower.slice(0, remainingLower.length - suff.length);
+          break;
+        }
+      }
+
+      // If no affix matched, split long words (>8 chars) into pseudo-BPE subwords
+      if (!foundPrefix && !foundSuffix) {
+        if (rawWord.length >= 9) {
+          const splitIdx = Math.ceil(rawWord.length * 0.55);
+          const part1 = rawWord.slice(0, splitIdx);
+          const part2 = rawWord.slice(splitIdx);
+          return [
+            {
+              text: part1,
+              display: part1,
+              type: 'root',
+              id: getTokenId(part1.toLowerCase(), 'root'),
+              sourceWord: rawWord,
+            },
+            {
+              text: part2,
+              display: `##${part2}`,
+              type: 'suffix',
+              id: getTokenId(`##${part2.toLowerCase()}`, 'suffix'),
+              sourceWord: rawWord,
+            },
+          ];
+        }
+
+        return [
+          {
+            text: rawWord,
+            display: rawWord,
+            type: 'word',
+            id: getTokenId(lower, 'word'),
+            sourceWord: rawWord,
+          },
+        ];
+      }
+
+      const pieces = [];
+      if (foundPrefix) {
+        pieces.push({
+          text: foundPrefix,
+          display: foundPrefix,
+          type: 'prefix',
+          id: getTokenId(foundPrefix.toLowerCase(), 'prefix'),
+          sourceWord: rawWord,
+        });
+      }
+
+      if (remaining.length > 0) {
+        pieces.push({
+          text: remaining,
+          display: foundPrefix ? `##${remaining}` : remaining,
+          type: 'root',
+          id: getTokenId(remaining.toLowerCase(), 'root'),
+          sourceWord: rawWord,
+        });
+      }
+
+      if (foundSuffix) {
+        pieces.push({
+          text: foundSuffix,
+          display: `##${foundSuffix}`,
+          type: 'suffix',
+          id: getTokenId(`##${foundSuffix.toLowerCase()}`, 'suffix'),
+          sourceWord: rawWord,
+        });
+      }
+
+      return pieces;
+    }
+
+    // ============================================================================
+    // 4. LEXICAL (SPELLING) & SEMANTIC (MEANING) EMBEDDING ENGINE
+    // ============================================================================
+    const SEMANTIC_CLUSTERS = {
+      Animals: {
+        color: '#10b981', // Emerald
+        center: [-5.5, 4.5],
+        words: [
+          'cat', 'cats', 'kitten', 'kittens', 'dog', 'dogs', 'puppy', 'puppies',
+          'caterpillar', 'eagle', 'bird', 'birds', 'fish', 'lion', 'tiger', 'bear',
+          'wolf', 'fox', 'rabbit', 'horse', 'pet', 'pets', 'animal', 'animals', 'wildlife'
+        ],
+      },
+      Royalty: {
+        color: '#a855f7', // Purple
+        center: [5.8, 5.2],
+        words: [
+          'king', 'queen', 'prince', 'princess', 'royal', 'royalty', 'crown',
+          'palace', 'throne', 'monarch', 'kingdom', 'castle', 'noble', 'duke', 'majestic'
+        ],
+      },
+      Technology: {
+        color: '#3b82f6', // Blue
+        center: [5.5, -4.5],
+        words: [
+          'macbook', 'iphone', 'processor', 'laptop', 'laptops', 'smartphone', 'phone',
+          'computer', 'computers', 'coding', 'code', 'software', 'developer', 'developers',
+          'debugging', 'battery', 'screen', 'tech', 'technology', 'algorithm', 'ai', 'model',
+          'data', 'network', 'app', 'application', 'reusable', 'nonfunctional', 'sleek', 'modern'
+        ],
+      },
+      'Food & Fruit': {
+        color: '#f59e0b', // Amber
+        center: [-1.2, -5.8],
+        words: [
+          'banana', 'bananas', 'orange', 'fruit', 'fruits', 'sweet', 'crisp', 'ripe',
+          'fresh', 'food', 'eat', 'ate', 'eating', 'meal', 'berry', 'delicious', 'juicy'
+        ],
+      },
+      Nature: {
+        color: '#14b8a6', // Teal
+        center: [-6.5, -1.5],
+        words: [
+          'garden', 'river', 'forest', 'sunlit', 'tree', 'trees', 'flower', 'flowers',
+          'leaf', 'leaves', 'green', 'nature', 'mountain', 'ocean', 'lake', 'sun', 'sky', 'worlds'
+        ],
+      },
+      Emotions: {
+        color: '#ec4899', // Pink
+        center: [0.5, 6.2],
+        words: [
+          'happy', 'unhappy', 'joyful', 'joy', 'playful', 'curious', 'wise',
+          'loyal', 'love', 'sad', 'angry', 'excited', 'calm', 'fear', 'hope', 'extraordinary', 'unbelievable'
+        ],
+      },
+      Vehicles: {
+        color: '#ef4444', // Red
+        center: [6.8, 0.2],
+        words: [
+          'car', 'cars', 'parked', 'truck', 'bus', 'train', 'vehicle', 'drive',
+          'driving', 'road', 'wheel', 'engine', 'bicycle', 'plane'
+        ],
+      },
+    };
+
+    function computeLexicalEmbedding(word) {
+      const clean = word.toLowerCase().replace(/[^a-z]/g, '');
+      if (!clean) {
+        return { x: 0, y: 0, vector: [0.01, -0.02, 0.05, -0.01, 0.03, 0.0, -0.04, 0.02], cluster: 'Symbols' };
+      }
+
+      const c0 = (clean.charCodeAt(0) - 97) / 25;
+      const c1 = clean.length > 1 ? (clean.charCodeAt(1) - 97) / 25 : 0.5;
+      const c2 = clean.length > 2 ? (clean.charCodeAt(2) - 97) / 25 : 0.5;
+
+      const vowels = (clean.match(/[aeiou]/g) || []).length;
+      const vowelRatio = vowels / clean.length;
+      const normLen = Math.min(clean.length, 14) / 14;
+
+      let trigramHash = 0;
+      for (let i = 0; i < clean.length - 1; i++) {
+        trigramHash += (clean.charCodeAt(i) * 31 + clean.charCodeAt(i + 1)) % 100;
+      }
+      const trigramOffset = ((trigramHash % 100) / 100 - 0.5) * 1.4;
+
+      const x = Number(((c0 * 0.62 + c1 * 0.25 + c2 * 0.13) * 16 - 8 + trigramOffset * 0.35).toFixed(3));
+      const y = Number(((normLen * 0.55 + vowelRatio * 0.30 + c1 * 0.15) * 15 - 7.5 + trigramOffset * 0.45).toFixed(3));
+
+      const vector = [
+        Number((c0 * 2 - 1).toFixed(2)),
+        Number((c1 * 2 - 1).toFixed(2)),
+        Number((c2 * 2 - 1).toFixed(2)),
+        Number((normLen * 2 - 1).toFixed(2)),
+        Number((vowelRatio * 2 - 1).toFixed(2)),
+        Number(Math.sin(trigramHash).toFixed(2)),
+        Number(Math.cos(trigramHash * 0.7).toFixed(2)),
+        Number((((clean.charCodeAt(clean.length - 1) - 97) / 25) * 2 - 1).toFixed(2)),
+      ];
+
+      const prefixGroup =
+        clean.length >= 2 ? `"${clean.slice(0, 2).toUpperCase()}-" Spelling` : `"${clean.toUpperCase()}" Group`;
+
+      return { x, y, vector, cluster: prefixGroup };
+    }
+
+    function computeSemanticEmbedding(word, allWordsLower) {
+      const clean = word.toLowerCase().replace(/[^a-z]/g, '');
+      if (!clean) {
+        return { x: 0, y: -8, vector: [0, 0, 0, 0, 0, 0, 0, 0], cluster: 'Special / Symbols', color: '#64748b' };
+      }
+
+      // Context-aware polysemy handling for "apple"
+      if (clean === 'apple') {
+        const techContext = ['macbook', 'iphone', 'processor', 'laptop', 'smartphone', 'phone', 'coding', 'code', 'software', 'battery', 'computer'];
+        const fruitContext = ['ate', 'eat', 'crisp', 'sweet', 'red', 'banana', 'ripe', 'fruit', 'fresh', 'juicy'];
+
+        const techScore = techContext.filter((w) => allWordsLower.includes(w)).length;
+        const fruitScore = fruitContext.filter((w) => allWordsLower.includes(w)).length;
+
+        let x = 2.1;
+        let y = -5.1;
+        let label = 'Polysemous (Fruit ↔ Tech)';
+
+        if (techScore > 0 && fruitScore > 0) {
+          const ratio = techScore / (techScore + fruitScore);
+          x = -1.2 + ratio * (5.5 - -1.2);
+          y = -5.8 + ratio * (-4.5 - -5.8);
+          label = 'Polysemous (Fruit + Tech)';
+        } else if (techScore > 0) {
+          x = 4.9;
+          y = -4.2;
+          label = 'Technology (Brand)';
+        } else if (fruitScore > 0) {
+          x = -1.6;
+          y = -5.4;
+          label = 'Food & Fruit';
+        }
+
+        return {
+          x: Number(x.toFixed(3)),
+          y: Number(y.toFixed(3)),
+          vector: [0.42, -0.68, 0.55, 0.31, -0.19, 0.74, -0.22, 0.61],
+          cluster: label,
+          color: '#f97316',
+        };
+      }
+
+      for (const [clusterName, info] of Object.entries(SEMANTIC_CLUSTERS)) {
+        const idx = info.words.indexOf(clean);
+        if (idx !== -1) {
+          const angle = (idx * 2.39996) % (Math.PI * 2);
+          const radius = 0.65 + (idx % 4) * 0.38;
+          const x = info.center[0] + Math.cos(angle) * radius;
+          const y = info.center[1] + Math.sin(angle) * radius;
+
+          const cHash = hashString(clusterName);
+          const wHash = hashString(clean);
+          const vector = Array.from({ length: 8 }, (_, d) => {
+            const base = Math.sin(cHash + d * 1.3) * 0.75;
+            const fine = Math.cos(wHash + d * 0.9) * 0.22;
+            return Number(Math.max(-0.99, Math.min(0.99, base + fine)).toFixed(2));
+          });
+
+          return {
+            x: Number(x.toFixed(3)),
+            y: Number(y.toFixed(3)),
+            vector,
+            cluster: clusterName,
+            color: info.color,
+          };
+        }
+      }
+
+      const h = hashString(clean);
+      const angle = (h % 360) * (Math.PI / 180);
+      const isStopword = COMMON_BASE_WORDS.has(clean);
+      const radius = isStopword ? 1.4 + (h % 12) * 0.12 : 2.8 + (h % 18) * 0.14;
+      const x = Math.cos(angle) * radius;
+      const y = Math.sin(angle) * radius;
+
+      const vector = Array.from({ length: 8 }, (_, d) =>
+        Number(Math.sin(h * 0.01 + d * 1.1).toFixed(2))
+      );
+
+      return {
+        x: Number(x.toFixed(3)),
+        y: Number(y.toFixed(3)),
+        vector,
+        cluster: isStopword ? 'Grammar / Function' : 'General Concept',
+        color: isStopword ? '#94a3b8' : '#06b6d4',
+      };
+    }
+
+    function cosineSimilarity(vecA, vecB) {
+      if (!vecA || !vecB || vecA.length !== vecB.length) return 0;
+      let dot = 0;
+      let normA = 0;
+      let normB = 0;
+      for (let i = 0; i < vecA.length; i++) {
+        dot += vecA[i] * vecB[i];
+        normA += vecA[i] * vecA[i];
+        normB += vecB[i] * vecB[i];
+      }
+      if (normA === 0 || normB === 0) return 0;
+      return dot / (Math.sqrt(normA) * Math.sqrt(normB));
+    }
+
+    // ============================================================================
+    // 5. INTERACTIVE 2D EMBEDDING SCATTER PLOT COMPONENT
+    // ============================================================================
+    function EmbeddingScatterPlot({
+      items,
+      mode,
+      selectedWordKey,
+      hoveredWordKey,
+      onSelectWord,
+      onHoverWord,
+      darkMode,
+      compact = false,
+    }) {
+      const [zoom, setZoom] = useState(1);
+      const [pan, setPan] = useState({ x: 0, y: 0 });
+      const [isDragging, setIsDragging] = useState(false);
+      const dragStartRef = useRef({ x: 0, y: 0 });
+
+      useEffect(() => {
+        setZoom(1);
+        setPan({ x: 0, y: 0 });
+      }, [mode]);
+
+      const width = 640;
+      const height = compact ? 370 : 440;
+      const padding = 44;
+
+      const domainMin = -9.5;
+      const domainMax = 9.5;
+      const domainSpan = domainMax - domainMin;
+
+      const toSvgX = useCallback(
+        (val) => {
+          const norm = (val - domainMin) / domainSpan;
+          const base = padding + norm * (width - padding * 2);
+          return width / 2 + (base - width / 2) * zoom + pan.x;
+        },
+        [zoom, pan.x, width]
+      );
+
+      const toSvgY = useCallback(
+        (val) => {
+          const norm = (val - domainMin) / domainSpan;
+          const base = height - padding - norm * (height - padding * 2);
+          return height / 2 + (base - height / 2) * zoom + pan.y;
+        },
+        [zoom, pan.y, height]
+      );
+
+      const handleMouseDown = (e) => {
+        if (e.target.closest('.scatter-point')) return;
+        setIsDragging(true);
+        dragStartRef.current = { x: e.clientX - pan.x, y: e.clientY - pan.y };
+      };
+
+      const handleMouseMove = (e) => {
+        if (!isDragging) return;
+        setPan({
+          x: e.clientX - dragStartRef.current.x,
+          y: e.clientY - dragStartRef.current.y,
+        });
+      };
+
+      const handleMouseUp = () => {
+        setIsDragging(false);
+      };
+
+      const activeWordKey = hoveredWordKey || selectedWordKey;
+      const activeItem = items.find((it) => it.key === activeWordKey);
+
+      const neighborLinks = useMemo(() => {
+        if (!activeItem) return [];
+        const coordKey = mode === 'lexical' ? 'lexical' : 'semantic';
+        return items
+          .filter((it) => it.key !== activeItem.key)
+          .map((it) => {
+            const dx = it[coordKey].x - activeItem[coordKey].x;
+            const dy = it[coordKey].y - activeItem[coordKey].y;
+            const dist = Math.sqrt(dx * dx + dy * dy);
+            return { item: it, dist };
+          })
+          .sort((a, b) => a.dist - b.dist)
+          .slice(0, 3);
+      }, [activeItem, items, mode]);
+
+      const gridTicks = [-8, -4, 0, 4, 8];
+
+      return (
+        <div
+          className={`relative rounded-xl border overflow-hidden select-none transition-colors ${
+            darkMode
+              ? 'bg-slate-950/90 border-slate-800'
+              : 'bg-slate-50 border-slate-200'
+          }`}
+        >
+          {/* Top Toolbar Overlay */}
+          <div className="absolute top-3 left-3 right-3 z-10 flex items-center justify-between pointer-events-none">
+            <div
+              className={`pointer-events-auto inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium backdrop-blur-md border ${
+                darkMode
+                  ? 'bg-slate-900/85 border-slate-700/80 text-slate-200'
+                  : 'bg-white/90 border-slate-200 text-slate-700 shadow-sm'
+              }`}
+            >
+              <span
+                className={`w-2 h-2 rounded-full ${
+                  mode === 'lexical' ? 'bg-amber-400' : 'bg-indigo-500'
+                }`}
+              />
+              <span>
+                {mode === 'lexical'
+                  ? 'Lexical Space (Character & Spelling Geometry)'
+                  : 'Semantic Space (Conceptual Meaning Clusters)'}
+              </span>
+            </div>
+
+            <div
+              className={`pointer-events-auto flex items-center gap-1 p-1 rounded-lg backdrop-blur-md border ${
+                darkMode
+                  ? 'bg-slate-900/85 border-slate-700/80'
+                  : 'bg-white/90 border-slate-200 shadow-sm'
+              }`}
+            >
+              <button
+                type="button"
+                onClick={() => setZoom((z) => Math.min(2.6, Number((z + 0.25).toFixed(2))))}
+                title="Zoom In"
+                className={`p-1.5 rounded transition ${
+                  darkMode ? 'hover:bg-slate-800 text-slate-300' : 'hover:bg-slate-100 text-slate-600'
+                }`}
+              >
+                <Icons.ZoomIn className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setZoom((z) => Math.max(0.6, Number((z - 0.25).toFixed(2))))}
+                title="Zoom Out"
+                className={`p-1.5 rounded transition ${
+                  darkMode ? 'hover:bg-slate-800 text-slate-300' : 'hover:bg-slate-100 text-slate-600'
+                }`}
+              >
+                <Icons.ZoomOut className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setZoom(1);
+                  setPan({ x: 0, y: 0 });
+                }}
+                title="Reset View"
+                className={`p-1.5 rounded transition ${
+                  darkMode ? 'hover:bg-slate-800 text-slate-300' : 'hover:bg-slate-100 text-slate-600'
+                }`}
+              >
+                <Icons.RotateCcw className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+
+          {/* Interactive SVG Canvas */}
+          <svg
+            viewBox={`0 0 ${width} ${height}`}
+            className={`w-full h-auto block ${isDragging ? 'cursor-grabbing' : 'cursor-grab'}`}
+            onMouseDown={handleMouseDown}
+            onMouseMove={handleMouseMove}
+            onMouseUp={handleMouseUp}
+            onMouseLeave={handleMouseUp}
+          >
+            {/* Grid Lines */}
+            {gridTicks.map((tick) => {
+              const gx = toSvgX(tick);
+              const gy = toSvgY(tick);
+              const isOrigin = tick === 0;
+              return (
+                <g key={tick}>
+                  <line
+                    x1={gx}
+                    y1={0}
+                    x2={gx}
+                    y2={height}
+                    stroke={
+                      isOrigin
+                        ? darkMode
+                          ? '#334155'
+                          : '#cbd5e1'
+                        : darkMode
+                        ? '#1e293b'
+                        : '#e2e8f0'
+                    }
+                    strokeWidth={isOrigin ? 1.5 : 1}
+                    strokeDasharray={isOrigin ? undefined : '4 4'}
+                  />
+                  <line
+                    x1={0}
+                    y1={gy}
+                    x2={width}
+                    y2={gy}
+                    stroke={
+                      isOrigin
+                        ? darkMode
+                          ? '#334155'
+                          : '#cbd5e1'
+                        : darkMode
+                        ? '#1e293b'
+                        : '#e2e8f0'
+                    }
+                    strokeWidth={isOrigin ? 1.5 : 1}
+                    strokeDasharray={isOrigin ? undefined : '4 4'}
+                  />
+                </g>
+              );
+            })}
+
+            {/* Semantic Cluster Landmark Halos */}
+            {mode === 'semantic' &&
+              Object.entries(SEMANTIC_CLUSTERS).map(([name, info]) => {
+                const cx = toSvgX(info.center[0]);
+                const cy = toSvgY(info.center[1]);
+                const hasWordsInCluster = items.some((it) => it.semantic.cluster === name);
+                if (!hasWordsInCluster) return null;
+                return (
+                  <g key={name} className="pointer-events-none">
+                    <circle
+                      cx={cx}
+                      cy={cy}
+                      r={46 * zoom}
+                      fill={info.color}
+                      fillOpacity={darkMode ? 0.08 : 0.09}
+                      stroke={info.color}
+                      strokeOpacity={0.28}
+                      strokeDasharray="3 3"
+                    />
+                    <text
+                      x={cx}
+                      y={cy - 50 * zoom}
+                      textAnchor="middle"
+                      fill={info.color}
+                      fontSize={10}
+                      fontWeight="600"
+                      opacity={0.85}
+                    >
+                      {name.toUpperCase()}
+                    </text>
+                  </g>
+                );
+              })}
+
+            {/* Nearest Neighbor Dashed Lines */}
+            {activeItem &&
+              neighborLinks.map(({ item }) => {
+                const coordKey = mode === 'lexical' ? 'lexical' : 'semantic';
+                const x1 = toSvgX(activeItem[coordKey].x);
+                const y1 = toSvgY(activeItem[coordKey].y);
+                const x2 = toSvgX(item[coordKey].x);
+                const y2 = toSvgY(item[coordKey].y);
+                return (
+                  <line
+                    key={`link-${item.key}`}
+                    x1={x1}
+                    y1={y1}
+                    x2={x2}
+                    y2={y2}
+                    stroke={mode === 'lexical' ? '#fbbf24' : '#818cf8'}
+                    strokeWidth={1.75}
+                    strokeDasharray="4 3"
+                    opacity={0.85}
+                  />
+                );
+              })}
+
+            {/* Data Points */}
+            {items.map((item) => {
+              const data = mode === 'lexical' ? item.lexical : item.semantic;
+              const cx = toSvgX(data.x);
+              const cy = toSvgY(data.y);
+              const isSelected = item.key === selectedWordKey;
+              const isHovered = item.key === hoveredWordKey;
+              const isNeighbor = neighborLinks.some((n) => n.item.key === item.key);
+              const isHighlighted = isSelected || isHovered;
+
+              const dotColor =
+                mode === 'lexical'
+                  ? item.isSubwordSplit
+                    ? '#f59e0b'
+                    : '#38bdf8'
+                  : data.color || '#6366f1';
+
+              const radius = isHighlighted
+                ? 8.5
+                : isNeighbor
+                ? 6.5
+                : Math.min(7.5, 4.5 + item.count * 0.6);
+
+              return (
+                <g
+                  key={item.key}
+                  className="scatter-point cursor-pointer"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onSelectWord(item.key);
+                  }}
+                  onMouseEnter={() => onHoverWord(item.key)}
+                  onMouseLeave={() => onHoverWord(null)}
+                >
+                  {isHighlighted && (
+                    <circle cx={cx} cy={cy} r={18} fill={dotColor} fillOpacity={0.25} />
+                  )}
+                  <circle
+                    cx={cx}
+                    cy={cy}
+                    r={radius}
+                    fill={dotColor}
+                    stroke={isHighlighted ? '#ffffff' : darkMode ? '#0f172a' : '#ffffff'}
+                    strokeWidth={isHighlighted ? 2.5 : 1.5}
+                  />
+                  <text
+                    x={cx}
+                    y={cy - radius - 5}
+                    textAnchor="middle"
+                    fontSize={isHighlighted ? 12.5 : 11}
+                    fontWeight={isHighlighted || isNeighbor ? '700' : '500'}
+                    fill={
+                      isHighlighted
+                        ? darkMode
+                          ? '#ffffff'
+                          : '#0f172a'
+                        : darkMode
+                        ? '#cbd5e1'
+                        : '#334155'
+                    }
+                    style={{
+                      paintOrder: 'stroke',
+                      stroke: darkMode ? '#020617' : '#f8fafc',
+                      strokeWidth: 3,
+                      strokeLinejoin: 'round',
+                    }}
+                  >
+                    {item.originalWord}
+                  </text>
+                </g>
+              );
+            })}
+
+            {/* Axis Labels */}
+            <text
+              x={width / 2}
+              y={height - 10}
+              textAnchor="middle"
+              fontSize="10"
+              fill={darkMode ? '#64748b' : '#94a3b8'}
+              fontWeight="600"
+            >
+              {mode === 'lexical'
+                ? 'Dimension 1: Orthographic Prefix / Initial Letter Projection →'
+                : 'Dimension 1: Semantic Manifold (PC1) →'}
+            </text>
+            <text
+              x={14}
+              y={height / 2}
+              textAnchor="middle"
+              fontSize="10"
+              fill={darkMode ? '#64748b' : '#94a3b8'}
+              fontWeight="600"
+              transform={`rotate(-90, 14, ${height / 2})`}
+            >
+              {mode === 'lexical'
+                ? 'Dimension 2: Word Length & Vowel Ratio →'
+                : 'Dimension 2: Semantic Manifold (PC2) →'}
+            </text>
+          </svg>
+
+          {/* Bottom Legend Bar */}
+          <div
+            className={`px-3 py-2 border-t flex flex-wrap items-center justify-between gap-2 text-[11px] ${
+              darkMode
+                ? 'bg-slate-900/70 border-slate-800 text-slate-400'
+                : 'bg-white border-slate-200 text-slate-500'
+            }`}
+          >
+            <span>Drag canvas to pan • Click any dot to inspect vector & neighbors</span>
+            {mode === 'lexical' ? (
+              <div className="flex items-center gap-3">
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="w-2.5 h-2.5 rounded-full bg-sky-400" /> Whole Word
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="w-2.5 h-2.5 rounded-full bg-amber-400" /> Multi-Token Word
+                </span>
+              </div>
+            ) : (
+              <span className="font-medium text-indigo-400">
+                Dashed lines connect Top-3 Nearest Neighbors
+              </span>
+            )}
+          </div>
+        </div>
+      );
+    }
+
+    // ============================================================================
+    // 6. MAIN APPLICATION COMPONENT
+    // ============================================================================
+    function App() {
+      const [darkMode, setDarkMode] = useState(true);
+      const [inputText, setInputText] = useState(PRESETS[0].text);
+      const [activePresetId, setActivePresetId] = useState(PRESETS[0].id);
+      const [searchQuery, setSearchQuery] = useState('');
+      const [embeddingTab, setEmbeddingTab] = useState('semantic');
+      const [selectedWordKey, setSelectedWordKey] = useState(null);
+      const [hoveredWordKey, setHoveredWordKey] = useState(null);
+      const [hoveredTokenPill, setHoveredTokenPill] = useState(null);
+
+      const textareaRef = useRef(null);
+      const tableRowRefs = useRef({});
+
+      // Auto-expand textarea height dynamically
+      useEffect(() => {
+        const el = textareaRef.current;
+        if (!el) return;
+        el.style.height = 'auto';
+        el.style.height = `${Math.max(104, el.scrollHeight)}px`;
+      }, [inputText]);
+
+      // Tokenize text & compute embeddings
+      const nlpAnalysis = useMemo(() => {
+        const trimmed = inputText.trim();
+        if (!trimmed) {
+          return {
+            flatTokens: [],
+            vocabTable: [],
+            embeddingItems: [],
+            stats: {
+              totalWords: 0,
+              totalTokens: 0,
+              vocabSize: 0,
+              unkCount: 0,
+              tokensPerWord: '0.00',
+            },
+          };
+        }
+
+        const rawUnits = trimmed.match(/[\w'-]+|[.,!?;:"()—]+|[^\s\w.,!?;:"()—]+/g) || [];
+        const flatTokens = [];
+        const wordEntriesMap = new Map();
+        const allWordsLower = [];
+
+        for (const unit of rawUnits) {
+          if (/[a-zA-Z0-9]/.test(unit)) {
+            allWordsLower.push(unit.toLowerCase());
+          }
+        }
+
+        let wordCount = 0;
+        let unkCount = 0;
+
+        rawUnits.forEach((unit, unitIdx) => {
+          const isActualWord = /[a-zA-Z0-9]/.test(unit);
+          if (isActualWord) wordCount++;
+
+          const pieces = tokenizeWord(unit);
+          const wordKey = unit.toLowerCase();
+
+          pieces.forEach((piece, pIdx) => {
+            if (piece.type === 'unk') unkCount++;
+            flatTokens.push({
+              ...piece,
+              uid: `${unitIdx}-${pIdx}`,
+              wordKey,
+            });
+          });
+
+          if (isActualWord || pieces[0]?.type === 'unk') {
+            if (!wordEntriesMap.has(wordKey)) {
+              const sem = computeSemanticEmbedding(unit, allWordsLower);
+              wordEntriesMap.set(wordKey, {
+                key: wordKey,
+                originalWord: unit,
+                tokens: pieces,
+                tokenIds: pieces.map((p) => p.id),
+                count: 1,
+                isSubwordSplit: pieces.length > 1,
+                isUnk: pieces[0]?.type === 'unk',
+                semanticCategory: pieces[0]?.type === 'unk' ? 'Unknown [UNK]' : sem.cluster,
+                categoryColor: pieces[0]?.type === 'unk' ? '#f43f5e' : sem.color,
+              });
+            } else {
+              wordEntriesMap.get(wordKey).count += 1;
+            }
+          }
+        });
+
+        const uniqueSubwordTokens = new Set(flatTokens.map((t) => `${t.display}-${t.id}`));
+        const vocabTable = Array.from(wordEntriesMap.values());
+
+        const embeddingItems = vocabTable
+          .filter((entry) => !entry.isUnk)
+          .map((entry) => ({
+            ...entry,
+            lexical: computeLexicalEmbedding(entry.originalWord),
+            semantic: computeSemanticEmbedding(entry.originalWord, allWordsLower),
+          }));
+
+        return {
+          flatTokens,
+          vocabTable,
+          embeddingItems,
+          stats: {
+            totalWords: wordCount,
+            totalTokens: flatTokens.length,
+            vocabSize: uniqueSubwordTokens.size,
+            unkCount,
+            tokensPerWord: wordCount > 0 ? (flatTokens.length / wordCount).toFixed(2) : '0.00',
+          },
+        };
+      }, [inputText]);
+
+      // Keep selected word valid when input changes
+      useEffect(() => {
+        if (nlpAnalysis.embeddingItems.length === 0) {
+          setSelectedWordKey(null);
+          return;
+        }
+        const exists = nlpAnalysis.embeddingItems.some((it) => it.key === selectedWordKey);
+        if (!exists) {
+          const preferred = ['caterpillar', 'apple', 'unbelievable', 'puppy', 'macbook', 'cat'];
+          const found = nlpAnalysis.embeddingItems.find((it) => preferred.includes(it.key));
+          setSelectedWordKey(found ? found.key : nlpAnalysis.embeddingItems[0].key);
+        }
+      }, [nlpAnalysis.embeddingItems, selectedWordKey]);
+
+      const filteredVocabRows = useMemo(() => {
+        const q = searchQuery.trim().toLowerCase();
+        if (!q) return nlpAnalysis.vocabTable;
+        return nlpAnalysis.vocabTable.filter(
+          (row) =>
+            row.originalWord.toLowerCase().includes(q) ||
+            row.tokens.some((t) => t.display.toLowerCase().includes(q)) ||
+            row.tokenIds.some((id) => String(id).includes(q)) ||
+            row.semanticCategory.toLowerCase().includes(q)
+        );
+      }, [nlpAnalysis.vocabTable, searchQuery]);
+
+      const handleSelectWord = (wordKey, scrollToTable = false) => {
+        setSelectedWordKey(wordKey);
+        if (scrollToTable && tableRowRefs.current[wordKey]) {
+          tableRowRefs.current[wordKey].scrollIntoView({
+            behavior: 'smooth',
+            block: 'nearest',
+          });
+        }
+      };
+
+      const inspectorData = useMemo(() => {
+        const activeKey = hoveredWordKey || selectedWordKey;
+        const item = nlpAnalysis.embeddingItems.find((it) => it.key === activeKey);
+        if (!item) return null;
+
+        const activeSpace = embeddingTab === 'lexical' ? 'lexical' : 'semantic';
+        const currentVec = item[activeSpace].vector;
+
+        const neighbors = nlpAnalysis.embeddingItems
+          .filter((other) => other.key !== item.key)
+          .map((other) => {
+            const sim = cosineSimilarity(currentVec, other[activeSpace].vector);
+            return {
+              word: other.originalWord,
+              key: other.key,
+              similarity: sim,
+              cluster: other[activeSpace].cluster,
+            };
+          })
+          .sort((a, b) => b.similarity - a.similarity)
+          .slice(0, 3);
+
+        return {
+          item,
+          activeSpace,
+          spaceInfo: item[activeSpace],
+          neighbors,
+        };
+      }, [nlpAnalysis.embeddingItems, hoveredWordKey, selectedWordKey, embeddingTab]);
+
+      const getTokenBadgeStyle = (type, isSelected) => {
+        const ring = isSelected ? 'ring-2 ring-offset-1 ring-indigo-500 scale-105' : '';
+        if (darkMode) {
+          switch (type) {
+            case 'prefix':
+              return `bg-amber-500/20 text-amber-300 border-amber-500/40 ${ring}`;
+            case 'root':
+              return `bg-cyan-500/20 text-cyan-300 border-cyan-500/40 ${ring}`;
+            case 'suffix':
+              return `bg-fuchsia-500/20 text-fuchsia-300 border-fuchsia-500/40 ${ring}`;
+            case 'unk':
+              return `bg-rose-500/25 text-rose-300 border-rose-500/60 font-bold ${ring}`;
+            case 'punct':
+              return `bg-slate-800 text-slate-400 border-slate-700 ${ring}`;
+            default:
+              return `bg-indigo-500/20 text-indigo-200 border-indigo-500/35 ${ring}`;
+          }
+        } else {
+          switch (type) {
+            case 'prefix':
+              return `bg-amber-100 text-amber-900 border-amber-300 ${ring}`;
+            case 'root':
+              return `bg-cyan-100 text-cyan-900 border-cyan-300 ${ring}`;
+            case 'suffix':
+              return `bg-fuchsia-100 text-fuchsia-900 border-fuchsia-300 ${ring}`;
+            case 'unk':
+              return `bg-rose-100 text-rose-800 border-rose-400 font-bold ${ring}`;
+            case 'punct':
+              return `bg-slate-100 text-slate-500 border-slate-300 ${ring}`;
+            default:
+              return `bg-indigo-50 text-indigo-900 border-indigo-200 ${ring}`;
+          }
+        }
+      };
+
+      const getTokenTypeLabel = (type) => {
+        switch (type) {
+          case 'prefix':
+            return 'Prefix Subword';
+          case 'root':
+            return 'Root Subword';
+          case 'suffix':
+            return 'Suffix Subword';
+          case 'unk':
+            return 'Unknown Token [UNK]';
+          case 'punct':
+            return 'Punctuation';
+          default:
+            return 'Full Word Token';
+        }
+      };
+
+      return (
+        <div
+          className={`min-h-screen transition-colors duration-200 ${
+            darkMode ? 'bg-slate-950 text-slate-100' : 'bg-slate-50 text-slate-900'
+          }`}
+        >
+          {/* ================================================================
+              1. HEADER & PRESET EXAMPLES
+             ================================================================ */}
+          <header
+            className={`sticky top-0 z-30 border-b backdrop-blur-md transition-colors ${
+              darkMode
+                ? 'bg-slate-950/85 border-slate-800/80'
+                : 'bg-white/85 border-slate-200'
+            }`}
+          >
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+              <div className="flex items-start sm:items-center gap-3.5">
+                <div className="p-2.5 rounded-xl bg-gradient-to-br from-indigo-500 via-purple-500 to-cyan-500 text-white shadow-lg shadow-indigo-500/20 shrink-0">
+                  <Icons.Cpu className="w-6 h-6" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2.5 flex-wrap">
+                    <h1 className="text-xl sm:text-2xl font-bold tracking-tight">
+                      NLP Tokenizer & Embedding Visualizer
+                    </h1>
+                    <span
+                      className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${
+                        darkMode
+                          ? 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30'
+                          : 'bg-indigo-50 text-indigo-700 border-indigo-200'
+                      }`}
+                    >
+                      Interactive AI Lab
+                    </span>
+                  </div>
+                  <p
+                    className={`text-xs sm:text-sm mt-0.5 ${
+                      darkMode ? 'text-slate-400' : 'text-slate-600'
+                    }`}
+                  >
+                    Explore how Large Language Models split text into subword tokens and map vocabulary into spelling-based versus meaning-based vector spaces.
+                  </p>
+                </div>
+              </div>
+
+              {/* Preset Buttons + Dark/Light Mode Switch */}
+              <div className="flex flex-wrap items-center gap-2">
+                <span
+                  className={`text-xs font-medium mr-1 hidden xl:inline ${
+                    darkMode ? 'text-slate-400' : 'text-slate-500'
+                  }`}
+                >
+                  Load Sample:
+                </span>
+                {PRESETS.map((preset) => {
+                  const isActive = activePresetId === preset.id && inputText === preset.text;
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() => {
+                        setInputText(preset.text);
+                        setActivePresetId(preset.id);
+                        setSearchQuery('');
+                      }}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition flex items-center gap-1.5 ${
+                        isActive
+                          ? 'bg-indigo-600 text-white border-indigo-500 shadow-sm shadow-indigo-500/25'
+                          : darkMode
+                          ? 'bg-slate-900 hover:bg-slate-800 text-slate-300 border-slate-700'
+                          : 'bg-white hover:bg-slate-100 text-slate-700 border-slate-200'
+                      }`}
+                    >
+                      <Icons.Sparkles className="w-3.5 h-3.5 opacity-80" />
+                      {preset.label}
+                    </button>
+                  );
+                })}
+
+                <div
+                  className={`h-5 w-px mx-1 hidden sm:block ${
+                    darkMode ? 'bg-slate-800' : 'bg-slate-200'
+                  }`}
+                />
+
+                <button
+                  type="button"
+                  onClick={() => setDarkMode(!darkMode)}
+                  aria-label="Toggle theme"
+                  className={`p-2 rounded-lg border transition ${
+                    darkMode
+                      ? 'bg-slate-900 hover:bg-slate-800 border-slate-700 text-amber-400'
+                      : 'bg-white hover:bg-slate-100 border-slate-200 text-slate-700'
+                  }`}
+                >
+                  {darkMode ? <Icons.Sun className="w-4 h-4" /> : <Icons.Moon className="w-4 h-4" />}
+                </button>
+              </div>
+            </div>
+          </header>
+
+          <main className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+            {/* ================================================================
+                2. UNLIMITED TEXT INPUT AREA & REAL-TIME METRICS
+               ================================================================ */}
+            <section
+              className={`rounded-2xl border p-5 transition-colors ${
+                darkMode
+                  ? 'bg-slate-900/70 border-slate-800'
+                  : 'bg-white border-slate-200 shadow-sm'
+              }`}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <div className="flex items-center gap-2">
+                  <Icons.BookOpen className="w-4 h-4 text-indigo-500" />
+                  <h2 className="text-sm font-semibold uppercase tracking-wider">
+                    Step 1 · Input Corpus (Unlimited Text)
+                  </h2>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  {PRESETS.find((p) => p.id === activePresetId && inputText === p.text) && (
+                    <span
+                      className={`text-xs px-2.5 py-1 rounded-md hidden md:inline-flex items-center gap-1.5 ${
+                        darkMode
+                          ? 'bg-slate-800 text-slate-300'
+                          : 'bg-slate-100 text-slate-600'
+                      }`}
+                    >
+                      <Icons.Info className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
+                      {PRESETS.find((p) => p.id === activePresetId)?.description}
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setInputText('');
+                      setActivePresetId(null);
+                    }}
+                    disabled={!inputText}
+                    className={`px-2.5 py-1 rounded-lg text-xs font-medium border flex items-center gap-1 transition disabled:opacity-40 ${
+                      darkMode
+                        ? 'bg-slate-800/80 hover:bg-slate-800 border-slate-700 text-slate-300'
+                        : 'bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-600'
+                    }`}
+                  >
+                    <Icons.Trash2 className="w-3.5 h-3.5" />
+                    Clear
+                  </button>
+                </div>
+              </div>
+
+              <textarea
+                ref={textareaRef}
+                value={inputText}
+                onChange={(e) => setInputText(e.target.value)}
+                placeholder="Type or paste any text here (no character limit)... Try complex words like 'unbelievable', polysemous words like 'apple', or emojis to see [UNK] handling!"
+                className={`w-full rounded-xl border p-4 text-sm sm:text-base leading-relaxed resize-none focus:outline-none focus:ring-2 focus:ring-indigo-500 transition ${
+                  darkMode
+                    ? 'bg-slate-950 border-slate-800 text-slate-100 placeholder-slate-500'
+                    : 'bg-slate-50 border-slate-200 text-slate-900 placeholder-slate-400'
+                }`}
+              />
+
+              {/* Real-time Stats Bar */}
+              <div className="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div
+                  className={`rounded-xl border px-4 py-3 ${
+                    darkMode
+                      ? 'bg-slate-950/60 border-slate-800/90'
+                      : 'bg-slate-50 border-slate-200/80'
+                  }`}
+                >
+                  <div className="text-xs text-slate-400 font-medium">Total Words</div>
+                  <div className="text-xl sm:text-2xl font-bold mt-0.5 font-mono">
+                    {nlpAnalysis.stats.totalWords}
+                  </div>
+                </div>
+
+                <div
+                  className={`rounded-xl border px-4 py-3 ${
+                    darkMode
+                      ? 'bg-slate-950/60 border-slate-800/90'
+                      : 'bg-slate-50 border-slate-200/80'
+                  }`}
+                >
+                  <div className="text-xs text-slate-400 font-medium">Total Tokens</div>
+                  <div className="text-xl sm:text-2xl font-bold mt-0.5 font-mono text-indigo-400">
+                    {nlpAnalysis.stats.totalTokens}
+                  </div>
+                </div>
+
+                <div
+                  className={`rounded-xl border px-4 py-3 ${
+                    darkMode
+                      ? 'bg-slate-950/60 border-slate-800/90'
+                      : 'bg-slate-50 border-slate-200/80'
+                  }`}
+                >
+                  <div className="text-xs text-slate-400 font-medium">Active Vocabulary Size</div>
+                  <div className="text-xl sm:text-2xl font-bold mt-0.5 font-mono text-cyan-400">
+                    {nlpAnalysis.stats.vocabSize}
+                  </div>
+                </div>
+
+                <div
+                  className={`rounded-xl border px-4 py-3 ${
+                    darkMode
+                      ? 'bg-slate-950/60 border-slate-800/90'
+                      : 'bg-slate-50 border-slate-200/80'
+                  }`}
+                >
+                  <div className="text-xs text-slate-400 font-medium">Tokens / Word Ratio</div>
+                  <div className="flex items-baseline gap-2 mt-0.5">
+                    <span className="text-xl sm:text-2xl font-bold font-mono text-amber-400">
+                      {nlpAnalysis.stats.tokensPerWord}x
+                    </span>
+                    {nlpAnalysis.stats.unkCount > 0 && (
+                      <span className="text-[11px] font-semibold px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-400 border border-rose-500/40">
+                        {nlpAnalysis.stats.unkCount} [UNK]
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            {/* ================================================================
+                3. DYNAMIC VOCABULARY & SUBWORD TOKENIZATION DISPLAY
+               ================================================================ */}
+            <section className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+              {/* Left: Compact Visual Pill Area (6 cols) */}
+              <div
+                className={`lg:col-span-6 rounded-2xl border p-5 flex flex-col justify-between ${
+                  darkMode
+                    ? 'bg-slate-900/70 border-slate-800'
+                    : 'bg-white border-slate-200 shadow-sm'
+                }`}
+              >
+                <div>
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                    <div className="flex items-center gap-2">
+                      <Icons.Split className="w-4 h-4 text-cyan-500" />
+                      <h2 className="text-sm font-semibold uppercase tracking-wider">
+                        Step 2 · Subword Token Stream
+                      </h2>
+                    </div>
+
+                    {/* Color Legend */}
+                    <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                      <span className="px-2 py-0.5 rounded border bg-indigo-500/20 text-indigo-300 border-indigo-500/30">
+                        Word
+                      </span>
+                      <span className="px-2 py-0.5 rounded border bg-amber-500/20 text-amber-300 border-amber-500/40">
+                        Prefix
+                      </span>
+                      <span className="px-2 py-0.5 rounded border bg-cyan-500/20 text-cyan-300 border-cyan-500/40">
+                        ##Root
+                      </span>
+                      <span className="px-2 py-0.5 rounded border bg-fuchsia-500/20 text-fuchsia-300 border-fuchsia-500/40">
+                        ##Suffix
+                      </span>
+                      <span className="px-2 py-0.5 rounded border bg-rose-500/25 text-rose-300 border-rose-500/50">
+                        [UNK]
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Token Pills Container */}
+                  <div
+                    className={`relative min-h-[200px] max-h-[300px] overflow-y-auto rounded-xl border p-4 flex flex-wrap content-start gap-2 ${
+                      darkMode
+                        ? 'bg-slate-950/90 border-slate-800'
+                        : 'bg-slate-50 border-slate-200'
+                    }`}
+                  >
+                    {nlpAnalysis.flatTokens.length === 0 ? (
+                      <div className="w-full h-36 flex items-center justify-center text-sm text-slate-500">
+                        Enter text above to visualize subword tokenization pills...
+                      </div>
+                    ) : (
+                      nlpAnalysis.flatTokens.map((tok) => {
+                        const isSelected = tok.wordKey === (hoveredWordKey || selectedWordKey);
+                        return (
+                          <div
+                            key={tok.uid}
+                            className="relative group"
+                            onMouseEnter={() => {
+                              setHoveredTokenPill(tok);
+                              if (tok.type !== 'punct' && tok.type !== 'unk') {
+                                setHoveredWordKey(tok.wordKey);
+                              }
+                            }}
+                            onMouseLeave={() => {
+                              setHoveredTokenPill(null);
+                              setHoveredWordKey(null);
+                            }}
+                            onClick={() => {
+                              if (tok.type !== 'punct' && tok.type !== 'unk') {
+                                handleSelectWord(tok.wordKey, true);
+                              }
+                            }}
+                          >
+                            <button
+                              type="button"
+                              className={`px-2.5 py-1 rounded-lg border font-mono text-xs sm:text-sm transition-all cursor-pointer ${getTokenBadgeStyle(
+                                tok.type,
+                                isSelected
+                              )}`}
+                            >
+                              {tok.display}
+                            </button>
+
+                            {/* Hover Tooltip */}
+                            <div
+                              className={`pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-150 absolute bottom-full left-1/2 -translate-x-1/2 mb-2 z-30 w-48 rounded-xl border p-2.5 text-xs shadow-xl ${
+                                darkMode
+                                  ? 'bg-slate-900 border-slate-700 text-slate-100'
+                                  : 'bg-white border-slate-200 text-slate-800'
+                              }`}
+                            >
+                              <div className="flex items-center justify-between border-b border-slate-700/40 pb-1 mb-1">
+                                <span className="font-mono font-bold text-indigo-400">
+                                  ID: {tok.id}
+                                </span>
+                                <span className="text-[10px] uppercase tracking-wider opacity-75">
+                                  {tok.type}
+                                </span>
+                              </div>
+                              <div className="text-[11px] opacity-90">
+                                Type: <strong>{getTokenTypeLabel(tok.type)}</strong>
+                              </div>
+                              <div className="text-[11px] opacity-75 truncate">
+                                Source: "{tok.sourceWord}"
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })
+                    )}
+                  </div>
+                </div>
+
+                {/* Live Token Inspector Bar */}
+                <div
+                  className={`mt-3 px-3.5 py-2.5 rounded-xl border flex flex-wrap items-center justify-between gap-2 text-xs ${
+                    darkMode
+                      ? 'bg-slate-950/60 border-slate-800 text-slate-300'
+                      : 'bg-slate-50 border-slate-200 text-slate-600'
+                  }`}
+                >
+                  {hoveredTokenPill ? (
+                    <div className="flex flex-wrap items-center gap-3">
+                      <span className="font-semibold text-indigo-400">
+                        Token: <code className="font-mono">{hoveredTokenPill.display}</code>
+                      </span>
+                      <span>
+                        Vocab ID: <strong className="font-mono">{hoveredTokenPill.id}</strong>
+                      </span>
+                      <span>
+                        Role: <strong>{getTokenTypeLabel(hoveredTokenPill.type)}</strong>
+                      </span>
+                      <span>
+                        Source: <strong>"{hoveredTokenPill.sourceWord}"</strong>
+                      </span>
+                    </div>
+                  ) : (
+                    <span className="text-slate-400">
+                      Hover over any colored token pill to inspect its Token ID & subword role, or click to sync with the graph.
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              {/* Right: Detailed Tokenization Table (6 cols) */}
+              <div
+                className={`lg:col-span-6 rounded-2xl border p-5 flex flex-col ${
+                  darkMode
+                    ? 'bg-slate-900/70 border-slate-800'
+                    : 'bg-white border-slate-200 shadow-sm'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2 mb-3">
+                  <div className="flex items-center gap-2">
+                    <Icons.Hash className="w-4 h-4 text-fuchsia-500" />
+                    <h2 className="text-sm font-semibold uppercase tracking-wider">
+                      Vocabulary Table
+                    </h2>
+                  </div>
+
+                  {/* Search Filter */}
+                  <div className="relative w-44 sm:w-56">
+                    <Icons.Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                    <input
+                      type="text"
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      placeholder="Filter word, ID, category..."
+                      className={`w-full pl-8 pr-2.5 py-1.5 rounded-lg border text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
+                        darkMode
+                          ? 'bg-slate-950 border-slate-800 text-slate-200 placeholder-slate-500'
+                          : 'bg-slate-50 border-slate-200 text-slate-800 placeholder-slate-400'
+                      }`}
+                    />
+                  </div>
+                </div>
+
+                <div
+                  className={`flex-1 max-h-[295px] overflow-y-auto rounded-xl border ${
+                    darkMode ? 'border-slate-800' : 'border-slate-200'
+                  }`}
+                >
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead
+                      className={`sticky top-0 z-10 uppercase text-[10px] tracking-wider ${
+                        darkMode
+                          ? 'bg-slate-950 text-slate-400 border-b border-slate-800'
+                          : 'bg-slate-100 text-slate-600 border-b border-slate-200'
+                      }`}
+                    >
+                      <tr>
+                        <th className="py-2.5 px-3">Original Word</th>
+                        <th className="py-2.5 px-2.5">Subword Tokens</th>
+                        <th className="py-2.5 px-2.5">Token IDs</th>
+                        <th className="py-2.5 px-2.5">Category</th>
+                        <th className="py-2.5 px-2.5 text-right">Freq</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-800/40">
+                      {filteredVocabRows.length === 0 ? (
+                        <tr>
+                          <td colSpan={5} className="py-8 text-center text-slate-500">
+                            No matching vocabulary tokens found.
+                          </td>
+                        </tr>
+                      ) : (
+                        filteredVocabRows.map((row) => {
+                          const isSelected = row.key === (hoveredWordKey || selectedWordKey);
+                          return (
+                            <tr
+                              key={row.key}
+                              ref={(el) => {
+                                tableRowRefs.current[row.key] = el;
+                              }}
+                              onClick={() => !row.isUnk && handleSelectWord(row.key, false)}
+                              onMouseEnter={() => !row.isUnk && setHoveredWordKey(row.key)}
+                              onMouseLeave={() => setHoveredWordKey(null)}
+                              className={`transition cursor-pointer ${
+                                isSelected
+                                  ? darkMode
+                                    ? 'bg-indigo-500/20'
+                                    : 'bg-indigo-50'
+                                  : darkMode
+                                  ? 'hover:bg-slate-800/50'
+                                  : 'hover:bg-slate-50'
+                              }`}
+                            >
+                              <td className="py-2 px-3 font-medium">
+                                <span className="inline-flex items-center gap-1.5">
+                                  {row.originalWord}
+                                  {row.isUnk && (
+                                    <Icons.AlertTriangle className="w-3.5 h-3.5 text-rose-400" />
+                                  )}
+                                </span>
+                              </td>
+                              <td className="py-2 px-2.5">
+                                <div className="flex flex-wrap gap-1">
+                                  {row.tokens.map((t, i) => (
+                                    <span
+                                      key={i}
+                                      className={`px-1.5 py-0.5 rounded border font-mono text-[11px] ${getTokenBadgeStyle(
+                                        t.type,
+                                        false
+                                      )}`}
+                                    >
+                                      {t.display}
+                                    </span>
+                                  ))}
+                                </div>
+                              </td>
+                              <td className="py-2 px-2.5 font-mono text-[11px] text-slate-400">
+                                [{row.tokenIds.join(', ')}]
+                              </td>
+                              <td className="py-2 px-2.5">
+                                <span
+                                  className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-medium border"
+                                  style={{
+                                    borderColor: `${row.categoryColor}55`,
+                                    backgroundColor: `${row.categoryColor}18`,
+                                    color: row.categoryColor,
+                                  }}
+                                >
+                                  <span
+                                    className="w-1.5 h-1.5 rounded-full"
+                                    style={{ backgroundColor: row.categoryColor }}
+                                  />
+                                  {row.semanticCategory}
+                                </span>
+                              </td>
+                              <td className="py-2 px-2.5 text-right font-mono font-semibold">
+                                {row.count}
+                              </td>
+                            </tr>
+                          );
+                        })
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </section>
+
+            {/* ================================================================
+                4. INTERACTIVE EMBEDDING VISUALIZER (LEXICAL VS. SEMANTIC)
+               ================================================================ */}
+            <section
+              className={`rounded-2xl border p-5 ${
+                darkMode
+                  ? 'bg-slate-900/70 border-slate-800'
+                  : 'bg-white border-slate-200 shadow-sm'
+              }`}
+            >
+              {/* Section Header & Graph Mode Toggle */}
+              <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-4">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <Icons.Compass className="w-4 h-4 text-indigo-500" />
+                    <h2 className="text-sm font-semibold uppercase tracking-wider">
+                      Step 3 · 2D Vector Embedding Space Visualizer
+                    </h2>
+                  </div>
+                  <p
+                    className={`text-xs mt-1 ${
+                      darkMode ? 'text-slate-400' : 'text-slate-600'
+                    }`}
+                  >
+                    Compare how words organize when embedded by <strong>surface spelling</strong> vs. <strong>contextual meaning</strong>.
+                  </p>
+                </div>
+
+                {/* Segmented Mode Toggle */}
+                <div
+                  className={`inline-flex flex-wrap p-1 rounded-xl border self-start ${
+                    darkMode
+                      ? 'bg-slate-950 border-slate-800'
+                      : 'bg-slate-100 border-slate-200'
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => setEmbeddingTab('lexical')}
+                    className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 ${
+                      embeddingTab === 'lexical'
+                        ? 'bg-amber-500 text-slate-950 shadow-sm'
+                        : darkMode
+                        ? 'text-slate-400 hover:text-slate-200'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    <span>A. Spelling-Based (Lexical)</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setEmbeddingTab('semantic')}
+                    className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 ${
+                      embeddingTab === 'semantic'
+                        ? 'bg-indigo-600 text-white shadow-sm'
+                        : darkMode
+                        ? 'text-slate-400 hover:text-slate-200'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    <span>B. Meaning-Based (Semantic)</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setEmbeddingTab('split')}
+                    className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 ${
+                      embeddingTab === 'split'
+                        ? 'bg-cyan-600 text-white shadow-sm'
+                        : darkMode
+                        ? 'text-slate-400 hover:text-slate-200'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    <Icons.Columns className="w-3.5 h-3.5" />
+                    <span>Side-by-Side Comparison</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Educational Callout Banner */}
+              <div
+                className={`mb-5 rounded-xl border p-3.5 text-xs flex items-start gap-3 ${
+                  embeddingTab === 'lexical'
+                    ? darkMode
+                      ? 'bg-amber-500/10 border-amber-500/30 text-amber-200'
+                      : 'bg-amber-50 border-amber-200 text-amber-900'
+                    : darkMode
+                    ? 'bg-indigo-500/10 border-indigo-500/30 text-indigo-200'
+                    : 'bg-indigo-50 border-indigo-200 text-indigo-900'
+                }`}
+              >
+                <Icons.Layers className="w-4 h-4 shrink-0 mt-0.5" />
+                <div>
+                  {embeddingTab === 'lexical' && (
+                    <span>
+                      <strong>Why Spelling-Based Embeddings Fail at Meaning:</strong> Coordinates here are derived from shared prefixes, letter overlap, and word length. Notice how <em>"cat"</em>, <em>"car"</em>, and <em>"caterpillar"</em> cluster together because they start with <code>"ca-"</code>, while <em>"king"</em> and <em>"queen"</em> sit far apart despite having closely related meanings!
+                    </span>
+                  )}
+                  {embeddingTab === 'semantic' && (
+                    <span>
+                      <strong>How Neural Semantic Embeddings Work:</strong> Transformers learn dense vector representations from word co-occurrence across billions of sentences. Notice how <em>"cat"</em>, <em>"puppy"</em>, and <em>"eagle"</em> form an Animals cluster, while <em>"apple"</em> shifts dynamically between Fruit and Tech depending on context!
+                    </span>
+                  )}
+                  {embeddingTab === 'split' && (
+                    <span>
+                      <strong>Direct Vector Space Comparison:</strong> Click any word in either plot to see how its neighborhood transforms—words grouped merely by shared letters on the left reorganize into true conceptual neighborhoods on the right.
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              {/* Scatter Plot + Selected Word Vector Inspector Layout */}
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                {/* Plots Area */}
+                <div className={embeddingTab === 'split' ? 'lg:col-span-12' : 'lg:col-span-8'}>
+                  {nlpAnalysis.embeddingItems.length === 0 ? (
+                    <div
+                      className={`h-80 rounded-xl border flex items-center justify-center text-sm text-slate-500 ${
+                        darkMode ? 'border-slate-800 bg-slate-950/60' : 'border-slate-200 bg-slate-50'
+                      }`}
+                    >
+                      Type some words above to plot their 2D embeddings.
+                    </div>
+                  ) : embeddingTab === 'split' ? (
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <EmbeddingScatterPlot
+                        items={nlpAnalysis.embeddingItems}
+                        mode="lexical"
+                        selectedWordKey={selectedWordKey}
+                        hoveredWordKey={hoveredWordKey}
+                        onSelectWord={(k) => handleSelectWord(k, true)}
+                        onHoverWord={setHoveredWordKey}
+                        darkMode={darkMode}
+                        compact
+                      />
+                      <EmbeddingScatterPlot
+                        items={nlpAnalysis.embeddingItems}
+                        mode="semantic"
+                        selectedWordKey={selectedWordKey}
+                        hoveredWordKey={hoveredWordKey}
+                        onSelectWord={(k) => handleSelectWord(k, true)}
+                        onHoverWord={setHoveredWordKey}
+                        darkMode={darkMode}
+                        compact
+                      />
+                    </div>
+                  ) : (
+                    <EmbeddingScatterPlot
+                      items={nlpAnalysis.embeddingItems}
+                      mode={embeddingTab}
+                      selectedWordKey={selectedWordKey}
+                      hoveredWordKey={hoveredWordKey}
+                      onSelectWord={(k) => handleSelectWord(k, true)}
+                      onHoverWord={setHoveredWordKey}
+                      darkMode={darkMode}
+                    />
+                  )}
+                </div>
+
+                {/* Selected Word Vector & Cosine Similarity Inspector */}
+                <div
+                  className={`${
+                    embeddingTab === 'split' ? 'lg:col-span-12' : 'lg:col-span-4'
+                  } rounded-xl border p-4 ${
+                    darkMode
+                      ? 'bg-slate-950/90 border-slate-800'
+                      : 'bg-slate-50 border-slate-200'
+                  }`}
+                >
+                  {inspectorData ? (
+                    <div
+                      className={
+                        embeddingTab === 'split'
+                          ? 'grid grid-cols-1 md:grid-cols-3 gap-5 items-center'
+                          : 'space-y-4'
+                      }
+                    >
+                      {/* Header Badge */}
+                      <div>
+                        <div className="flex items-center justify-between">
+                          <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                            Selected Token Inspector
+                          </span>
+                          <span
+                            className={`text-[11px] px-2 py-0.5 rounded-full font-medium ${
+                              darkMode
+                                ? 'bg-indigo-500/20 text-indigo-300'
+                                : 'bg-indigo-100 text-indigo-700'
+                            }`}
+                          >
+                            {inspectorData.spaceInfo.cluster}
+                          </span>
+                        </div>
+
+                        <div className="mt-2 flex items-baseline gap-2.5">
+                          <span className="text-2xl font-bold tracking-tight">
+                            "{inspectorData.item.originalWord}"
+                          </span>
+                          <span className="text-xs font-mono text-slate-400">
+                            2D: ({inspectorData.spaceInfo.x}, {inspectorData.spaceInfo.y})
+                          </span>
+                        </div>
+
+                        <div className="mt-2 flex flex-wrap gap-1">
+                          {inspectorData.item.tokens.map((t, idx) => (
+                            <span
+                              key={idx}
+                              className={`px-2 py-0.5 rounded border font-mono text-xs ${getTokenBadgeStyle(
+                                t.type,
+                                false
+                              )}`}
+                            >
+                              {t.display} ({t.id})
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+
+                      {/* 8-Dimensional Vector Array Display + Visual Bars */}
+                      <div>
+                        <div className="flex items-center justify-between text-xs mb-1.5">
+                          <span className="font-semibold text-slate-400">
+                            8D Embedding Vector (
+                            {inspectorData.activeSpace === 'lexical' ? 'Lexical' : 'Semantic'})
+                          </span>
+                          <span className="font-mono text-[10px] text-slate-500">float32[8]</span>
+                        </div>
+                        <div
+                          className={`p-3 rounded-lg border font-mono text-xs leading-relaxed break-all ${
+                            darkMode
+                              ? 'bg-slate-900 border-slate-800 text-cyan-300'
+                              : 'bg-white border-slate-200 text-indigo-700'
+                          }`}
+                        >
+                          [{inspectorData.spaceInfo.vector.map((v) => v.toFixed(2)).join(', ')}]
+                        </div>
+                        {/* Mini Visual Bar Sparkline */}
+                        <div className="mt-2 grid grid-cols-8 gap-1.5 h-8 items-end px-1">
+                          {inspectorData.spaceInfo.vector.map((val, dIdx) => {
+                            const heightPct = Math.max(15, Math.round(Math.abs(val) * 100));
+                            const isPositive = val >= 0;
+                            return (
+                              <div
+                                key={dIdx}
+                                title={`Dim ${dIdx + 1}: ${val.toFixed(2)}`}
+                                className="flex flex-col items-center h-full justify-end"
+                              >
+                                <div
+                                  className={`w-full rounded-sm transition-all ${
+                                    isPositive ? 'bg-indigo-500' : 'bg-amber-500'
+                                  }`}
+                                  style={{ height: `${heightPct}%` }}
+                                />
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      {/* Top 3 Nearest Neighbors via Cosine Similarity */}
+                      <div>
+                        <div className="text-xs font-semibold text-slate-400 mb-2">
+                          Top Nearest Neighbors (Cosine Similarity)
+                        </div>
+                        {inspectorData.neighbors.length === 0 ? (
+                          <div className="text-xs text-slate-500">
+                            Add more words to compute nearest neighbors.
+                          </div>
+                        ) : (
+                          <div className="space-y-1.5">
+                            {inspectorData.neighbors.map((nb) => {
+                              const pct = Math.max(
+                                0,
+                                Math.min(100, Math.round(((nb.similarity + 1) / 2) * 100))
+                              );
+                              return (
+                                <button
+                                  key={nb.key}
+                                  type="button"
+                                  onClick={() => handleSelectWord(nb.key, true)}
+                                  className={`w-full text-left px-3 py-2 rounded-lg border transition flex items-center justify-between text-xs ${
+                                    darkMode
+                                      ? 'bg-slate-900/90 hover:bg-slate-800 border-slate-800'
+                                      : 'bg-white hover:bg-slate-100 border-slate-200'
+                                  }`}
+                                >
+                                  <div className="flex items-center gap-2 min-w-0">
+                                    <Icons.ArrowRight className="w-3 h-3 text-indigo-400 shrink-0" />
+                                    <span className="font-semibold truncate">{nb.word}</span>
+                                    <span className="text-[10px] text-slate-400 truncate hidden sm:inline">
+                                      ({nb.cluster})
+                                    </span>
+                                  </div>
+                                  <div className="flex items-center gap-2 shrink-0">
+                                    <div className="w-12 h-1.5 rounded-full bg-slate-700/40 overflow-hidden">
+                                      <div
+                                        className="h-full bg-indigo-500 rounded-full"
+                                        style={{ width: `${pct}%` }}
+                                      />
+                                    </div>
+                                    <span className="font-mono font-semibold text-indigo-400 w-10 text-right">
+                                      {nb.similarity.toFixed(2)}
+                                    </span>
+                                  </div>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="py-12 text-center text-xs text-slate-500">
+                      Click any point on the scatter plot or row in the vocabulary table to inspect its embedding vector.
+                    </div>
+                  )}
+                </div>
+              </div>
+            </section>
+          </main>
+        </div>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>

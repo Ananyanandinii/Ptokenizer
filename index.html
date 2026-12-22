@@ -4,6 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>NLP Tokenizer & Embedding Visualizer</title>
+  <link rel="icon" type="image/jpeg" href="assets/logo.jpg" />
+  <link rel="apple-touch-icon" href="assets/logo.jpg" />
   <!-- Tailwind CSS via CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Google Font: Inter & JetBrains Mono -->
@@ -1262,6 +1264,21 @@
           >
             <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
               <div className="flex items-start sm:items-center gap-3.5">
+                <a
+                  href="#"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                  className="shrink-0 transition-transform duration-200 hover:scale-105 hover:opacity-90 focus:outline-none"
+                  aria-label="Scroll to top"
+                >
+                  <img
+                    src="assets/logo.jpg"
+                    alt="NLP Tokenizer & Embedding Visualizer Logo"
+                    className="h-8 sm:h-9 w-auto object-contain rounded-lg"
+                  />
+                </a>
                 <div className="p-2.5 rounded-xl bg-gradient-to-br from-indigo-500 via-purple-500 to-cyan-500 text-white shadow-lg shadow-indigo-500/20 shrink-0">
                   <Icons.Cpu className="w-6 h-6" />
                 </div>
